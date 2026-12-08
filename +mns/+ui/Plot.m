@@ -15,13 +15,29 @@ classdef Plot
                 'TitleHorizontalAlignment', 'left', 'TitleFontWeight', 'normal', 'TitleFontSizeMultiplier', T.SZ_TITLE/T.SZ_TICK, ...
                 'LabelFontSizeMultiplier', T.SZ_AXIS/T.SZ_TICK, 'PositionConstraint', 'outerposition', 'Units', 'normalized', ...
                 'OuterPosition', [0 0 1 1]);
-            ax.Toolbar.Visible = 'off';
+            ax.Toolbar = [];        % hidden, it still costs layout time at every resize
             hold(ax, 'on');
-            p.UserData = ax;
+            p.UserData = struct('ax', ax, 'leg', []);
+        end
+        function warm(parent)
+            % create and drop one of each plotted object: MATLAB loads the code
+            % of each kind on its first use, which otherwise lands on a page's first render
+            T = mns.ui.Theme; P = mns.ui.Plot;
+            ax = P.axes(parent);
+            h = [histogram(ax, rand(1, 50), 'BinEdges', 0:0.1:1, 'FaceAlpha', 0.7), ...
+                bar(ax, 1:3, [1 2 3], 0.5), barh(ax, 1:2, [1 -1], 0.8)];
+            l = [plot(ax, 1:3, 1:3, '--'), scatter(ax, 1:4, 1:4, 20, 1:4, 'filled')];
+            [~, k] = contour(ax, 1:5, 1:5, magic(5), 3); text(ax, 1, 1, 'x'); imagesc(ax, [0 1], [0 1], rand(3));
+            colorbar(ax); colormap(ax, T.lut());
+            P.legend(ax, [h(1) l(1)], {'a', 'b'});
+            P.style(ax, '&eta;<sub>tot</sub>', 'x', 'y');
+            P.dt(l(2), {'a', 'b'}, {1:4, 1:4});
+            drawnow limitrate; P.clear(ax); delete(k);
         end
         function relayout(p, ~)
-            ax = p.UserData;
-            if ~isempty(ax) && isvalid(ax), ax.OuterPosition = [0 0 1 1]; end
+            u = p.UserData;
+            if isempty(u) || ~isvalid(u.ax), return; end
+            if ~isempty(u.leg) && isvalid(u.leg), u.leg.layout(); else, u.ax.OuterPosition = [0 0 1 1]; end
         end
         function style(ax, ttl, xl, yl)
             % title, axis titles; tick labels in ink2, axis titles in ink
@@ -31,20 +47,20 @@ classdef Plot
             ylabel(ax, mns.ui.tex(yl), 'Color', T.INK, 'Interpreter', 'tex');
             ax.XAxis.TickLabelColor = T.INK2; ax.YAxis.TickLabelColor = T.INK2;
         end
-        function lg = legend(ax, varargin)
+        function lg = legend(ax, peers, names)
             % horizontal legend under the plot; a click shows or hides a trace
-            T = mns.ui.Theme;
-            lg = legend(ax, varargin{:}, 'Location', 'southoutside', 'Orientation', 'horizontal', 'Box', 'off', ...
-                'FontName', T.FONT, 'FontSize', T.SZ_LEGEND*0.75, 'TextColor', T.INK, 'Interpreter', 'tex', ...
-                'ItemHitFcn', @mns.ui.Plot.toggle, 'AutoUpdate', 'off');
-            lg.NumColumnsMode = 'auto';
-        end
-        function toggle(~, e)
-            p = e.Peer;
-            if strcmp(p.Visible, 'on'), p.Visible = 'off'; else, p.Visible = 'on'; end
+            p = ax.Parent; u = p.UserData;
+            if ~isempty(u.leg) && isvalid(u.leg), delete(u.leg); end
+            lg = mns.ui.Legend(ax, peers, names);
+            u.leg = lg; p.UserData = u;
         end
         function clear(ax)
-            delete(ax.Children); legend(ax, 'off');
+            delete(ax.Children);
+            p = ax.Parent; u = p.UserData;
+            if isstruct(u) && ~isempty(u.leg)
+                if isvalid(u.leg), delete(u.leg); end
+                u.leg = []; p.UserData = u; ax.OuterPosition = [0 0 1 1];
+            end
             ax.XScale = 'linear'; ax.YScale = 'linear';
             ax.XLimMode = 'auto'; ax.YLimMode = 'auto'; ax.XTickMode = 'auto'; ax.XTickLabelMode = 'auto';
             ax.YTickMode = 'auto'; ax.YTickLabelMode = 'auto'; ax.YDir = 'normal';

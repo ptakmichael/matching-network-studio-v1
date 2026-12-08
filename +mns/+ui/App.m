@@ -41,6 +41,7 @@ classdef App < handle
         Busy = false
         Charts = {}
         DragChart = []
+        WarmTimer
     end
 
     methods
@@ -57,6 +58,7 @@ classdef App < handle
                 try, app.WS{i}.cancel(); catch, end
             end
             if ~isempty(app.RenderTimer) && isvalid(app.RenderTimer), stop(app.RenderTimer); delete(app.RenderTimer); end
+            if ~isempty(app.WarmTimer) && isvalid(app.WarmTimer), stop(app.WarmTimer); delete(app.WarmTimer); end
             if ~isempty(app.Fig) && isvalid(app.Fig), delete(app.Fig); end
         end
 
@@ -364,6 +366,17 @@ classdef App < handle
             app.showWs(app.WS{1}.id);
             app.Fig.Visible = 'on';
             for i = 1:nT, if ismethod(app.WS{i}, 'start'), app.WS{i}.start(); end, end
+            % while the first solve runs in the background, load the plotting
+            % code the other pages use, so the first visit to each is not slow
+            app.WarmTimer = timer('StartDelay', 0.3, 'ExecutionMode', 'singleShot', 'Name', 'MNStudioWarm', ...
+                'TimerFcn', @(~, ~) app.warm(), 'ErrorFcn', @(~, ~) []);
+            start(app.WarmTimer);
+        end
+        function warm(app)
+            if ~isvalid(app) || isempty(app.Fig) || ~isvalid(app.Fig), return; end
+            p = uipanel(app.Fig, 'Visible', 'off', 'Units', 'pixels', 'Position', [1 1 480 360], 'AutoResizeChildren', 'off');
+            c = onCleanup(@() delete(p));
+            try, mns.ui.Plot.warm(p); catch, end
         end
 
         % pointer events go to the chart on screen

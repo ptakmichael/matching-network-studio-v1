@@ -307,13 +307,15 @@ classdef SmithChart < handle
             % contour labels: white text with a dark halo, turned along the line
             L = c.Layers;
             if isempty(L) || ~isfield(L, 'labels') || isempty(L.labels), n = 0; else, n = size(L.labels, 1); end
+            made = false;
             while numel(c.hLab) < n
                 c.hHalo(end+1) = text(c.Ax, 0, 0, '', 'Color', [15 20 30]/255, 'FontName', mns.ui.Theme.FONT, 'FontUnits', 'pixels', ...
                     'FontSize', 13, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', 'HitTest', 'off', 'PickableParts', 'none');
                 c.hLab(end+1) = text(c.Ax, 0, 0, '', 'Color', [1 1 1], 'FontName', mns.ui.Theme.FONT, 'FontUnits', 'pixels', ...
                     'FontSize', 13, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', 'HitTest', 'off', 'PickableParts', 'none');
-                uistack([c.hRim c.hMask], 'top'); c.restack();
+                made = true;
             end
+            if made, c.restack(); end
             v = c.View;
             for i = 1:numel(c.hLab)
                 if i > n, c.hLab(i).Visible = 'off'; c.hHalo(i).Visible = 'off'; continue; end
@@ -348,13 +350,14 @@ classdef SmithChart < handle
             onField = ~isempty(c.Layers);
             if onField, col = [1 1 1 0.42]; else, col = c.LINE; end
             set(c.hGrid, 'XData', g.X, 'YData', g.Y, 'Color', col);
-            n = numel(g.lab);
+            n = numel(g.lab); grew = false;
             while numel(c.hTags) < n
                 c.hTags(end+1) = text(c.Ax, 0, 0, '', 'FontName', mns.ui.Theme.FONT, 'FontUnits', 'pixels', 'FontSize', 13, ...
                     'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', 'Margin', 1, 'Clipping', 'off', ...
                     'HitTest', 'off', 'PickableParts', 'none');
-                c.restack();
+                grew = true;
             end
+            if grew, c.restack(); end
             if onField, bg = [0.47 0.5 0.56]; fg = [1 1 1]; else, bg = [1 1 1]; fg = mns.ui.Theme.INK2; end
             v = c.View; sx = c.W/(v(2) - v(1)); sy = c.H/(v(4) - v(3));
             for i = 1:numel(c.hTags)
@@ -432,7 +435,7 @@ classdef SmithChart < handle
                     'BackgroundColor', a.bg, 'EdgeColor', ec, 'Visible', 'on');
             end
             set(c.hAnn(numel(A)+1:end), 'Visible', 'off'); set(c.hAnnLine(numel(A)+1:end), 'Visible', 'off');
-            uistack(c.hTip, 'top');
+            c.restack();
             c.placeAnnotations();
         end
         function placeAnnotations(c)
@@ -451,12 +454,14 @@ classdef SmithChart < handle
         end
         function restack(c)
             % stacking: field, contours, grid, labels, mask, rim, tags, traces, notes, tip
-            uistack(c.hTags, 'top');
-            % uistack(H, 'top') puts H(1) uppermost: pass each set last-drawn first
-            if ~isempty(c.hTraces), uistack(flip(c.hTraces(isvalid(c.hTraces))), 'top'); end
-            if ~isempty(c.hAnnLine), uistack(flip(c.hAnnLine(isvalid(c.hAnnLine))), 'top'); end
-            if ~isempty(c.hAnn), uistack(flip(c.hAnn(isvalid(c.hAnn))), 'top'); end
-            uistack(c.hTip, 'top');
+            % one assignment of the child order (uistack costs tens of ms a call)
+            % Children lists the uppermost first; within each set the last drawn is uppermost
+            vf = @(h) flip(h(isvalid(h)));
+            top = [c.hTip; vf(c.hAnn(:)); vf(c.hAnnLine(:)); vf(c.hTraces(:)); c.hTags(:); c.hRim; c.hMask];
+            ch = c.Ax.Children;
+            rest = ch(~ismember(ch, top));
+            order = [top(ismember(top, ch)); rest];
+            if ~isequal(order, ch), c.Ax.Children = order; end
         end
 
         % ----------------------------------------------------------- hover
@@ -530,7 +535,8 @@ classdef SmithChart < handle
                 if ~isequal(c.Root.ColumnWidth{2}, 0), c.Root.ColumnWidth{2} = 0; end
                 return;
             end
-            if ~isequal(c.Root.ColumnWidth{2}, 92), c.Root.ColumnWidth{2} = 92; drawnow limitrate; end
+            % opening the column resizes the bar panel, whose SizeChangedFcn draws again
+            if ~isequal(c.Root.ColumnWidth{2}, 92), c.Root.ColumnWidth{2} = 92; end
             ax = c.BarAx; delete(ax.Children);
             % the panel may have been sized while its column was closed
             pos = getpixelposition(ax.Parent); wb = max(pos(3), 2); hb = max(pos(4), 2);
