@@ -6,7 +6,8 @@
 // scripts added: a shim that runs the compute worker on the main thread (so
 // headless Edge's virtual time waits for it), and a driver that clicks through
 // the steps of the shot, waiting for the application to go idle after each.
-// Edge's --screenshot then captures the final state.
+// Edge's --screenshot then captures the final state. Messages are cloned both
+// ways, as a real worker's are: the page must never share objects with the engine.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,10 +23,10 @@ const shim = `<script>(() => {
   URL.createObjectURL = b => { if (b && b.__src && /onmessage/.test(b.__src)) { const k = 'shim:' + (++n); srcs.set(k, b.__src); return k; } return cou(b); };
   window.Worker = class {
     constructor(url) {
-      const me = this, s = { postMessage: d => { if (!me.dead) setTimeout(() => me.onmessage && me.onmessage({ data: d }), 0); } };
+      const me = this, s = { postMessage: d => { if (!me.dead) setTimeout(() => me.onmessage && me.onmessage({ data: structuredClone(d) }), 0); } };
       s.self = s; this.s = s; new Function('self', srcs.get(url))(s);
     }
-    postMessage(d) { setTimeout(() => { if (!this.dead) this.s.onmessage({ data: d }); }, 0); }
+    postMessage(d) { setTimeout(() => { if (!this.dead) this.s.onmessage({ data: structuredClone(d) }); }, 0); }
     terminate() { this.dead = true; }
   };
 })();</script>`;

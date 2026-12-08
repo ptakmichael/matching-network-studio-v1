@@ -5,7 +5,10 @@ classdef Plot
         function [ax, p] = axes(parent)
             % an axes in its own panel with the title above it, as a Plotly chart
             T = mns.ui.Theme;
-            p = uipanel(parent, 'BorderType', 'none', 'BackgroundColor', [1 1 1]);
+            % the panel lays the axes out again at every size change: an axes laid
+            % out while its page was hidden can otherwise keep a stale height
+            p = uipanel(parent, 'BorderType', 'none', 'BackgroundColor', [1 1 1], 'AutoResizeChildren', 'off', ...
+                'SizeChangedFcn', @mns.ui.Plot.relayout);
             ax = axes(p, 'FontName', T.FONT, 'FontSize', T.SZ_TICK*0.75, 'Color', [1 1 1], ...
                 'XColor', T.AXIS, 'YColor', T.AXIS, 'GridColor', T.GRID, 'GridAlpha', 1, 'XGrid', 'on', 'YGrid', 'on', ...
                 'Box', 'off', 'TickDir', 'out', 'TickLength', [0.006 0.006], 'LineWidth', 0.75, 'Layer', 'bottom', ...
@@ -14,6 +17,11 @@ classdef Plot
                 'OuterPosition', [0 0 1 1]);
             ax.Toolbar.Visible = 'off';
             hold(ax, 'on');
+            p.UserData = ax;
+        end
+        function relayout(p, ~)
+            ax = p.UserData;
+            if ~isempty(ax) && isvalid(ax), ax.OuterPosition = [0 0 1 1]; end
         end
         function style(ax, ttl, xl, yl)
             % title, axis titles; tick labels in ink2, axis titles in ink

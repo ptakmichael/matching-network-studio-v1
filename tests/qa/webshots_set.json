@@ -1,0 +1,6 @@
+{
+  "set_states": [["click", ".wtab[data-w=\"set\"]"], ["click", "#s_mode button[data-v=\"range\"]"], ["click", "#s_mk"], ["click", "#s_go"], ["wait"], ["sleep", 500]],
+  "set_designs": [["click", ".wtab[data-w=\"set\"]"], ["click", "#s_mode button[data-v=\"range\"]"], ["click", "#s_mk"], ["click", "#s_go"], ["wait"], ["click", ".stab[data-v=\"designs\"]"], ["wait"], ["sleep", 800]],
+  "set_designs_low": [["click", ".wtab[data-w=\"set\"]"], ["click", "#s_mode button[data-v=\"range\"]"], ["click", "#s_mk"], ["click", "#s_go"], ["wait"], ["click", ".stab[data-v=\"designs\"]"], ["wait"], ["js", "document.querySelector('#sd_hist').scrollIntoView()"], ["sleep", 800]],
+  "set_smith": [["click", ".wtab[data-w=\"set\"]"], ["click", "#s_mode button[data-v=\"range\"]"], ["click", "#s_mk"], ["click", "#s_go"], ["wait"], ["click", ".stab[data-v=\"smith\"]"], ["wait"], ["sleep", 800]]
+}
