@@ -6,7 +6,7 @@ app = dev_app('', 40);
 app.showWs(ws, view);
 if ~isempty(setup), setup(app); end
 t = tic;
-while toc(t) < 30
+while toc(t) < 60
     pause(0.3); drawnow;
     if ~isBusy(app) && toc(t) > 1.5, break; end
 end
@@ -19,6 +19,7 @@ b = false;
 for i = 1:numel(app.WS)
     w = app.WS{i};
     if isprop(w, 'Compute') && w.Compute.Busy, b = true; end
+    if ismethod(w, 'busy') && w.busy(), b = true; end
     for k = 1:numel(w.views)
         if ismethod(w.views(k).view, 'busy') && w.views(k).view.busy(), b = true; end
     end

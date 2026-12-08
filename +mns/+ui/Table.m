@@ -45,13 +45,16 @@ classdef Table < handle
         end
 
         function set(t, head, rows, varargin)
-            o = struct('align', '', 'active', 0, 'foot', 0, 'widths', {{}});
+            o = struct('align', '', 'active', 0, 'foot', 0, 'widths', {{}}, 'head', true);
             for i = 1:2:numel(varargin), o.(varargin{i}) = varargin{i+1}; end
             m = numel(head);
             if isempty(rows), rows = cell(0, m); end
             if isempty(o.align), o.align = ['l' repmat('r', 1, m - 1)]; end
             if m ~= t.NCol || ~strcmp(o.align, t.Align), t.rebuild(head, o.align); end
             t.text(t.Head, 0, head);
+            % a table without a header row (head false): the row and its rule close
+            hh = t.HEAD_H*o.head;
+            if ~isequal(t.Grid.RowHeight{1}, hh), rh = t.Grid.RowHeight; rh{1} = hh; rh{2} = double(o.head); t.Grid.RowHeight = rh; end
             n = size(rows, 1);
             while numel(t.Cells) < n, t.addRow(); end
             for r = 1:n, t.text(t.Cells{r}, r, rows(r, :)); end

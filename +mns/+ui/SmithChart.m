@@ -23,6 +23,7 @@ classdef SmithChart < handle
         View = [-1.14 1.14 -1.14 1.14]        % x0 x1 y0 y1
         OnView = []
         OnPick = []
+        OnLeave = []                           % the pointer left the plot while a tip showed
         Data = struct('traces', [], 'hover', [], 'annotations', [], 'title', '', 'problem', [], 'Z0', 50, ...
             'tip', [], 'legendRows', 0)
         Layers = []                            % base, detail, lines, labels, bar
@@ -98,7 +99,7 @@ classdef SmithChart < handle
             c.LegAx = axes(legPanel, 'Units', 'pixels', 'Position', [1 1 100 30], 'Visible', 'off', 'XLim', [0 100], 'YLim', [0 30]);
             c.LegAx.Toolbar = []; disableDefaultInteractivity(c.LegAx); hold(c.LegAx, 'on');
             c.SettleTimer = timer('StartDelay', c.SETTLE, 'ExecutionMode', 'singleShot', 'TimerFcn', @(~, ~) c.fireView(), ...
-                'Name', 'MNStudioSettle');
+                'Name', 'MNStudioSettle', 'ErrorFcn', @(~, ~) []);
             if ~isempty(app), app.registerChart(c); end
         end
         function delete(c)
@@ -203,7 +204,10 @@ classdef SmithChart < handle
             end
         end
         function hideTip(c)
-            if isvalid(c.hTip), c.hTip.Visible = 'off'; end
+            if isvalid(c.hTip) && strcmp(c.hTip.Visible, 'on')
+                c.hTip.Visible = 'off';
+                if ~isempty(c.OnLeave), c.OnLeave(); end
+            end
         end
 
         % --------------------------------------------------------- export
@@ -254,6 +258,7 @@ classdef SmithChart < handle
             stop(c.SettleTimer); start(c.SettleTimer);
         end
         function fireView(c)
+            if ~isvalid(c) || isempty(c.Ax) || ~isvalid(c.Ax), return; end      % closed meanwhile
             if ~isempty(c.OnView), c.OnView(c.View); end
         end
         function applyView(c)

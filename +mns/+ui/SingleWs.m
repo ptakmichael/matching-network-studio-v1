@@ -53,6 +53,10 @@ classdef SingleWs < handle
             w.F.topo.ValueChangedFcn = @(s, ~) w.edited('topo', s.Value);
         end
 
+        function sideReady(w)
+            % after the side panel's rows are set: nothing to warn about yet
+            w.staleNote(); w.setErr('');
+        end
         function envChanged(w), w.staleNote(); end
         function gridChanged(w)
             w.runGeo(); w.App.invalidate('single:maps');
@@ -180,6 +184,7 @@ classdef SingleWs < handle
             w.List.set(names, vals, descs, act);
         end
         function setErr(w, msg)
+            % (public through sideReady; shown only with a message)
             w.F.err.Text = msg; mns.ui.W.show(w.F.err, ~isempty(msg));
         end
         function pick(w, k)

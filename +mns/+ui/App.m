@@ -342,6 +342,7 @@ classdef App < handle
                 app.Sides.(w.id) = g;
                 w.buildSide(g);
                 g.RowHeight = repmat({'fit'}, 1, numel(g.Children));
+                if ismethod(w, 'sideReady'), w.sideReady(); end
             end
             % main: second-level navigation over the pages
             main = W.grid(root, {44, 1, '1x'}, {'1x'}, 'BackgroundColor', T.BG); W.place(main, 2, 3);
