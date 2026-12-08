@@ -508,10 +508,14 @@ classdef SmithChart < handle
             kx = (v(2) - v(1))/c.W; ky = (v(4) - v(3))/c.H;
             c.hTip.String = lines; c.hTip.Visible = 'on';
             c.hTip.HorizontalAlignment = 'left'; c.hTip.VerticalAlignment = 'top';
-            c.hTip.Position = [gx + 16*kx, gy - 14*ky, 0];
-            e = c.hTip.Extent;
-            if e(1) + e(3) > v(2), c.hTip.HorizontalAlignment = 'right'; c.hTip.Position(1) = gx - 14*kx; end
-            if e(2) < v(3), c.hTip.VerticalAlignment = 'bottom'; c.hTip.Position(2) = gy + 10*ky; end
+            % the tip's size from its text: reading Extent would wait for the
+            % renderer at every mouse move
+            plain = regexprep(lines, '\\[a-zA-Z]+|[{}_^]', '');
+            wPx = 7.6*max(cellfun(@numel, plain)) + 12; hPx = 18*numel(lines) + 10;
+            x = gx + 16*kx; y = gy - 14*ky;
+            if x + wPx*kx > v(2), c.hTip.HorizontalAlignment = 'right'; x = gx - 14*kx; end
+            if y - hPx*ky < v(3), c.hTip.VerticalAlignment = 'bottom'; y = gy + 10*ky; end
+            c.hTip.Position = [x, y, 0];
             function s = pvs(q)
                 if isfinite(q), s = sprintf('%.2f %%', 100*q); else, s = 'not reachable'; end
             end

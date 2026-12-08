@@ -19,20 +19,23 @@ classdef Plot
             hold(ax, 'on');
             p.UserData = struct('ax', ax, 'leg', []);
         end
-        function warm(parent)
+        function steps = warm(parent)
             % create and drop one of each plotted object: MATLAB loads the code
-            % of each kind on its first use, which otherwise lands on a page's first render
+            % of each kind on its first use, which otherwise lands on a page's
+            % first render. Returns the work as small steps, to be run one at a
+            % time between other events, so the interface never waits on them.
             T = mns.ui.Theme; P = mns.ui.Plot;
-            ax = P.axes(parent);
-            h = [histogram(ax, rand(1, 50), 'BinEdges', 0:0.1:1, 'FaceAlpha', 0.7), ...
-                bar(ax, 1:3, [1 2 3], 0.5), barh(ax, 1:2, [1 -1], 0.8)];
-            l = [plot(ax, 1:3, 1:3, '--'), scatter(ax, 1:4, 1:4, 20, 1:4, 'filled')];
-            [~, k] = contour(ax, 1:5, 1:5, magic(5), 3); text(ax, 1, 1, 'x'); imagesc(ax, [0 1], [0 1], rand(3));
-            colorbar(ax); colormap(ax, T.lut());
-            P.legend(ax, [h(1) l(1)], {'a', 'b'});
-            P.style(ax, '&eta;<sub>tot</sub>', 'x', 'y');
-            P.dt(l(2), {'a', 'b'}, {1:4, 1:4});
-            drawnow limitrate; P.clear(ax); delete(k);
+            ax = []; h = []; l = []; k = [];
+            steps = {@s1, @s2, @s3, @s4, @s5, @s6, @s7, @s8};
+            function s1(), ax = P.axes(parent); end
+            function s2(), h = [histogram(ax, rand(1, 50), 'BinEdges', 0:0.1:1, 'FaceAlpha', 0.7), ...
+                    bar(ax, 1:3, [1 2 3], 0.5), barh(ax, 1:2, [1 -1], 0.8)]; end
+            function s3(), l = [plot(ax, 1:3, 1:3, '--'), scatter(ax, 1:4, 1:4, 20, 1:4, 'filled')]; end
+            function s4(), [~, k] = contour(ax, 1:5, 1:5, magic(5), 3); text(ax, 1, 1, 'x'); imagesc(ax, [0 1], [0 1], rand(3)); end
+            function s5(), colorbar(ax); colormap(ax, T.lut()); end
+            function s6(), P.legend(ax, [h(1) l(1)], {'a', 'b'}); P.style(ax, '&eta;<sub>tot</sub>', 'x', 'y'); end
+            function s7(), P.dt(l(2), {'a', 'b'}, {1:4, 1:4}); drawnow limitrate; end
+            function s8(), P.clear(ax); delete(k); end
         end
         function relayout(p, ~)
             u = p.UserData;

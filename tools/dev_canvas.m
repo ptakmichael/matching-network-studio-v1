@@ -1,0 +1,10 @@
+t = tic; f = uifigure('Visible', 'off', 'Position', [10 10 1200 800]); drawnow; fprintf('uifigure %.2f\n', toc(t));
+g = uigridlayout(f, [2 3]);
+t = tic; p1 = uipanel(g); a1 = axes(p1); drawnow; fprintf('axes 1 in panel %.2f\n', toc(t));
+t = tic; a1b = axes(p1); drawnow; fprintf('axes 2 same panel %.2f\n', toc(t));
+t = tic; p2 = uipanel(g); a2 = axes(p2); drawnow; fprintf('axes in panel 2 %.2f\n', toc(t));
+t = tic; p3 = uipanel(g); a3 = axes(p3); drawnow; fprintf('axes in panel 3 %.2f\n', toc(t));
+t = tic; a4 = axes(g); drawnow; fprintf('axes in grid cell %.2f\n', toc(t));
+t = tic; p5 = uipanel(g, 'Visible', 'off'); a5 = axes(p5); drawnow; fprintf('axes in hidden panel %.2f\n', toc(t));
+t = tic; p5.Visible = 'on'; drawnow; fprintf('show hidden panel %.2f\n', toc(t));
+t = tic; p6 = uipanel(g); a6 = axes(p6); a7 = axes(p6); a8 = axes(p6); drawnow; fprintf('3 axes new panel %.2f\n', toc(t));

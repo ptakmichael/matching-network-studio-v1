@@ -6,8 +6,8 @@ classdef JobGroup < handle
     %   fcn(post, argsList{i}{:}) for each i on the background pool. cb(type,
     %   data, i) receives each message on the MATLAB thread; cb('end', [], i)
     %   follows each job, and cb('done', [], 0) follows the last. An error
-    %   gives cb('error', message, i). Messages of a replaced or cancelled
-    %   group never arrive.
+    %   gives cb('error', message, i), and cancel() gives cb('cancelled', [], 0).
+    %   Messages of a replaced or cancelled group never arrive.
 
     properties (SetAccess = private)
         Futures = parallel.FevalFuture.empty
@@ -22,7 +22,7 @@ classdef JobGroup < handle
 
     methods
         function run(obj, fcn, argsList, cb)
-            obj.cancel();
+            obj.cancel(true);
             obj.Gen = obj.Gen + 1; g = obj.Gen;
             obj.Cb = cb;
             obj.Queue = parallel.pool.DataQueue;
@@ -35,10 +35,16 @@ classdef JobGroup < handle
             end
             obj.Futures = F;
         end
-        function cancel(obj)
+        function cancel(obj, silent)
+            % cancel(obj) also tells the callback, cb('cancelled', [], 0), if
+            % jobs were running; cancel(obj, true) does not
             if ~isempty(obj.Futures), cancel(obj.Futures); end
             obj.Futures = parallel.FevalFuture.empty;
+            wasBusy = obj.Busy;
             obj.Gen = obj.Gen + 1; obj.Busy = false; obj.Left = 0;
+            if wasBusy && ~(nargin > 1 && silent) && ~isempty(obj.Cb)
+                cb = obj.Cb; cb('cancelled', [], 0);
+            end
         end
         function delete(obj)
             if ~isempty(obj.Futures), cancel(obj.Futures); end

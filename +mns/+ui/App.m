@@ -8,6 +8,7 @@ classdef App < handle
 
     properties (Constant)
         GRID_STOPS = [41 61 91 121 181 241 361]
+        RENDER_GAP = 0.25       % seconds between renders while results stream in
         DEFAULTS = struct('zsr', '50', 'zsx', '0', 'ql', '50', 'qc', '1000', 'f0', '433', 'z0', '50', ...
             'zlr', '0.2404', 'zlx', '90.56', 'n', '2-4', 'topo', 'all', 'grid', 4)
         ENV_KEYS = {'zsr', 'zsx', 'ql', 'qc', 'f0', 'z0'}
@@ -26,6 +27,7 @@ classdef App < handle
         SubGrid
         SubTabs = {}
         Sides = struct()
+        SideBuilt = struct()    % per workflow: its side panel has been built
         Pages = struct()        % key -> struct(panel, view, mounted, dirty)
         PageBox
         Status = struct()
@@ -42,6 +44,9 @@ classdef App < handle
         Charts = {}
         DragChart = []
         WarmTimer
+        LastRender = []
+        WarmSteps = {}
+        WarmPanel = []
     end
 
     methods
@@ -123,9 +128,19 @@ classdef App < handle
         function tf = isCurrent(app, key)
             tf = strcmp(app.pageKey(), strrep(key, ':', '__'));
         end
+        function idle(app)
+            % after the first solve: load the plotting code the other pages
+            % use, so the first visit to each is not slow. One small step per
+            % timer tick: events in between are handled as usual.
+            if ~isempty(app.WarmTimer), return; end
+            app.WarmTimer = timer('StartDelay', 0.3, 'Period', 0.12, 'ExecutionMode', 'fixedSpacing', 'BusyMode', 'drop', ...
+                'Name', 'MNStudioWarm', 'TimerFcn', @(~, ~) app.warmStep(), 'ErrorFcn', @(~, e) fprintf(2, 'warm: %s\n', e.Data.message));
+            start(app.WarmTimer);
+        end
         function showWs(app, id, view)
             if nargin > 2 && ~isempty(view), app.Cur.view.(id) = view; end
             app.Cur.ws = id;
+            app.ws(id);                                  % its side panel, built on first use
             for i = 1:numel(app.WS)
                 w = app.WS{i}; on = strcmp(w.id, id);
                 t = app.Tabs(i);
@@ -160,8 +175,20 @@ classdef App < handle
             if ismethod(v, 'shown'), v.shown(); end
         end
         function w = ws(app, id)
+            % a workflow, with its side panel built (the panels are built on
+            % first use, so the window opens with only the first one)
             w = [];
-            for i = 1:numel(app.WS), if strcmp(app.WS{i}.id, id), w = app.WS{i}; return; end, end
+            for i = 1:numel(app.WS)
+                if strcmp(app.WS{i}.id, id), w = app.WS{i}; app.ensureSide(w); return; end
+            end
+        end
+        function ensureSide(app, w)
+            if app.SideBuilt.(w.id), return; end
+            app.SideBuilt.(w.id) = true;
+            g = app.Sides.(w.id);
+            w.buildSide(g);
+            g.RowHeight = repmat({'fit'}, 1, numel(g.Children));
+            if ismethod(w, 'sideReady'), w.sideReady(); end
         end
 
         % ----------------------------------------------------------- status
@@ -228,22 +255,31 @@ classdef App < handle
             for i = 1:size(app.EnvFields, 1)
                 if strcmp(app.EnvFields{i, 1}, k) && app.EnvFields{i, 2} ~= src, app.EnvFields{i, 2}.Value = v; end
             end
-            for i = 1:numel(app.WS), if ismethod(app.WS{i}, 'envChanged'), app.WS{i}.envChanged(); end, end
+            for i = 1:numel(app.WS)
+                w = app.WS{i};
+                if app.SideBuilt.(w.id) && ismethod(w, 'envChanged'), w.envChanged(); end
+            end
         end
 
         function scheduleRender(app)
-            % many invalidations in one burst cost one render
+            % many invalidations in one burst cost one render; while results
+            % stream in, renders come at most every RENDER_GAP seconds
             if app.PendingRender, return; end
             app.PendingRender = true;
             if isempty(app.RenderTimer) || ~isvalid(app.RenderTimer)
                 app.RenderTimer = timer('StartDelay', 0.02, 'ExecutionMode', 'singleShot', 'BusyMode', 'queue', ...
                     'TimerFcn', @(~, ~) app.timedRender(), 'Name', 'MNStudioRender');
             end
-            if strcmp(app.RenderTimer.Running, 'off'), start(app.RenderTimer); end
+            if strcmp(app.RenderTimer.Running, 'off')
+                since = Inf; if ~isempty(app.LastRender), since = toc(app.LastRender); end
+                app.RenderTimer.StartDelay = round(max(0.02, app.RENDER_GAP - since), 3);
+                start(app.RenderTimer);
+            end
         end
         function timedRender(app)
             if ~isvalid(app) || isempty(app.Fig) || ~isvalid(app.Fig), return; end
             app.flushRender();
+            app.LastRender = tic;
         end
         function renderView(app, key)
             if ~isfield(app.Pages, key), return; end
@@ -268,7 +304,10 @@ classdef App < handle
             app.SliderOut.Text = sprintf('%d %s %d', n, char(215), n);
             if final && i ~= app.gridIdx() - 1
                 app.store('grid', i);
-                for k = 1:numel(app.WS), if ismethod(app.WS{k}, 'gridChanged'), app.WS{k}.gridChanged(); end, end
+                for k = 1:numel(app.WS)
+                    w = app.WS{k};
+                    if app.SideBuilt.(w.id) && ismethod(w, 'gridChanged'), w.gridChanged(); end
+                end
             end
         end
         function showStatus(app)
@@ -341,10 +380,7 @@ classdef App < handle
                 g = uigridlayout(side, 'Scrollable', 'on', 'Padding', [16 20 16 14], 'RowSpacing', 8, 'ColumnSpacing', 8, ...
                     'BackgroundColor', T.PANEL, 'ColumnWidth', {'1x'}, 'Visible', 'off');
                 W.place(g, 1, 1);
-                app.Sides.(w.id) = g;
-                w.buildSide(g);
-                g.RowHeight = repmat({'fit'}, 1, numel(g.Children));
-                if ismethod(w, 'sideReady'), w.sideReady(); end
+                app.Sides.(w.id) = g; app.SideBuilt.(w.id) = false;
             end
             % main: second-level navigation over the pages
             main = W.grid(root, {44, 1, '1x'}, {'1x'}, 'BackgroundColor', T.BG); W.place(main, 2, 3);
@@ -365,18 +401,29 @@ classdef App < handle
             app.Fig.WindowButtonUpFcn = @(f, ~) app.onUp(f);
             app.showWs(app.WS{1}.id);
             app.Fig.Visible = 'on';
+            % the window is drawn before any computation starts: the pool's
+            % workers would otherwise take the processor from its first drawing
+            drawnow;
             for i = 1:nT, if ismethod(app.WS{i}, 'start'), app.WS{i}.start(); end, end
-            % while the first solve runs in the background, load the plotting
-            % code the other pages use, so the first visit to each is not slow
-            app.WarmTimer = timer('StartDelay', 0.3, 'ExecutionMode', 'singleShot', 'Name', 'MNStudioWarm', ...
-                'TimerFcn', @(~, ~) app.warm(), 'ErrorFcn', @(~, ~) []);
-            start(app.WarmTimer);
         end
-        function warm(app)
+        function warmStep(app)
             if ~isvalid(app) || isempty(app.Fig) || ~isvalid(app.Fig), return; end
-            p = uipanel(app.Fig, 'Visible', 'off', 'Units', 'pixels', 'Position', [1 1 480 360], 'AutoResizeChildren', 'off');
-            c = onCleanup(@() delete(p));
-            try, mns.ui.Plot.warm(p); catch, end
+            try
+                if isempty(app.WarmPanel)
+                    app.WarmPanel = uipanel(app.Fig, 'Visible', 'off', 'Units', 'pixels', 'Position', [1 1 480 360], 'AutoResizeChildren', 'off');
+                    app.WarmSteps = mns.ui.Plot.warm(app.WarmPanel);
+                    return;
+                end
+                f = app.WarmSteps{1}; app.WarmSteps(1) = [];
+                f();
+            catch e
+                fprintf(2, 'warm step: %s\n', e.message);
+                app.WarmSteps = {};
+            end
+            if isempty(app.WarmSteps)
+                if isvalid(app.WarmPanel), delete(app.WarmPanel); end
+                stop(app.WarmTimer);
+            end
         end
 
         % pointer events go to the chart on screen

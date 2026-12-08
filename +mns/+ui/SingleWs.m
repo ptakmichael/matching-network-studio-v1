@@ -15,12 +15,14 @@ classdef SingleWs < handle
         F = struct()            % side panel components
         List                    % the networks found
         T0 = 0
+        Burst = false           % networks arriving together: the list is drawn after the last
+        Order = struct('n', 0, 'got', {{}}, 'have', [], 'next', 0, 'closed', false)   % networks put back in plan order
     end
 
     methods
         function w = SingleWs(app)
             w.App = app;
-            w.Compute = mns.ui.Jobs; w.GeoJob = mns.ui.Jobs;
+            w.Compute = mns.ui.JobGroup; w.GeoJob = mns.ui.Jobs;
             w.views = struct('id', {'design', 'maps', 'circuit'}, 'label', {'Networks', 'Efficiency maps', 'Circuit'}, ...
                 'view', {mns.ui.DesignView(app), mns.ui.MapsView(app), mns.ui.CircuitView(app, @() app.S.single.active, 'single')});
         end
@@ -94,7 +96,42 @@ classdef SingleWs < handle
             w.renderNets();
             w.T0 = tic;
             w.runGeo();
-            w.Compute.run(@mns.ui.work.solve, {p}, @(t, d) w.onSolve(t, d, p));
+            % the closed forms and every ladder search side by side on the pool,
+            % the largest searches first; the networks are shown in the plan's order
+            T = mns.designPlan(p); n = numel(T);
+            w.Order = struct('n', n, 'got', {cell(1, n)}, 'have', false(1, n), 'next', 1, 'closed', false);
+            cost = arrayfun(@(t) t.N + 0.5*strcmp(t.topo, 'free'), T);
+            [~, q] = sort(cost, 'descend');
+            args = [{{p, 'closed', 0}}, arrayfun(@(k) {p, T(k), k}, q, 'UniformOutput', false)];
+            w.Compute.run(@mns.ui.work.solvePart, args, @(t, d, ~) w.onPart(t, d, p));
+        end
+        function onPart(w, type, d, p)
+            % a part of the solve: closed forms first, then the networks in order
+            o = w.Order;
+            switch type
+                case 'closed'
+                    w.onSolve('closed', d, p); o.closed = true;
+                case 'net1'
+                    o.got{d.k} = d.net; o.have(d.k) = true;
+                case 'error'
+                    w.Compute.cancel(true); w.onSolve('error', d, p); return;
+                case 'cancelled'
+                    w.onSolve('cancelled', [], p); return;
+                case 'done'
+                    w.onSolve('end', [], p); return;
+                otherwise
+                    return;
+            end
+            % the networks now in order, as one burst: the list is drawn once
+            any_ = false; w.Burst = true; was = o.next > o.n;
+            while o.closed && o.next <= o.n && o.have(o.next)
+                k = o.next; o.next = k + 1; w.Order = o;
+                if ~isempty(o.got{k}), w.onSolve('net', struct('net', o.got{k}, 'frac', k/o.n), p); any_ = true; end
+                o = w.Order;
+            end
+            w.Burst = false; w.Order = o;
+            if any_, w.renderNets(); end
+            if o.next > o.n && ~was, w.onSolve('netsDone', [], p); end
         end
 
         function activate(w, net)
@@ -130,12 +167,13 @@ classdef SingleWs < handle
                     a = app.S.single.active;
                     if isempty(a) || n.eta_tot > a.eta_tot + 1e-5, app.S.single.active = n; end
                     app.status('single', sprintf('Solving networks, %d %%', round(100*d.frac)), 0.8*d.frac);
-                    w.renderNets();
+                    if ~w.Burst, w.renderNets(); end
                     app.invalidate('single:design');
                 case 'netsDone'
                     w.activate(app.S.single.active);
                 case 'end'
                     app.status('single', sprintf('Solved in %.1f s', toc(w.T0)));
+                    app.idle();
                 case 'error'
                     w.setErr(d); app.status('single', 'Stopped');
                 case 'cancelled'

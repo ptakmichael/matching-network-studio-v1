@@ -88,20 +88,28 @@ classdef Legend < handle
             for k = 1:numel(lg.Items), delete(lg.Items{k}.g); delete(lg.Items{k}.t); end
             T = mns.ui.Theme; ax = lg.LAx; n = min(numel(lg.Peers), numel(lg.Str));
             lg.Items = cell(1, n); lg.Widths = zeros(1, n);
-            set(ax, 'XLim', [0 1000], 'YLim', [0 100]);
-            pos = ax.Position; set(ax, 'Position', [pos(1:2) 1000 100]);   % one unit a pixel, to measure the texts
             for k = 1:n
                 p = lg.Peers(k); [g, gx, gy] = lg.sample(p);
                 t = text(ax, 0, 0, mns.ui.tex(lg.Str{k}), 'FontName', T.FONT, 'FontUnits', 'pixels', 'FontSize', lg.FONT_PX, ...
                     'Color', T.INK, 'Interpreter', 'tex', 'VerticalAlignment', 'middle', 'Clipping', 'off');
                 hit = @(~, ~) lg.toggle(k);
                 set([g(:)' t], 'ButtonDownFcn', hit, 'PickableParts', 'all', 'HitTest', 'on');
-                e = t.Extent;
                 lg.Items{k} = struct('g', g, 'gx', {gx}, 'gy', {gy}, 't', t);
-                lg.Widths(k) = lg.SAMPLE + e(3);
+                lg.Widths(k) = lg.SAMPLE + lg.textWidth(t.String);
                 lg.dim(k);
             end
             lg.layout();
+        end
+        function w = textWidth(lg, s)
+            % width in pixels of a TeX label, from its characters: reading the
+            % text's Extent would wait for the renderer, once per item
+            s = char(s);
+            s = regexprep(s, '\\(eta|Gamma|Omega|sigma|alpha|beta|lambda|kappa|pm|times|infty|circ)', 'x');
+            sub = regexp(s, '_\{[^}]*\}|\^\{[^}]*\}|[_^].', 'match');
+            s = regexprep(s, '_\{[^}]*\}|\^\{[^}]*\}|[_^].', '');
+            s = regexprep(s, '\\[a-zA-Z]+|[{}]', '');
+            nsub = sum(cellfun(@(q) numel(regexprep(q, '[_^{}]', '')), sub));
+            w = lg.FONT_PX*(0.52*numel(s) + 0.38*nsub);
         end
         function [g, gx, gy] = sample(lg, p)
             % a small picture of trace p, centred on (0, 0): line, marker or swatch
