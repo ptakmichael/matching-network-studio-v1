@@ -123,7 +123,7 @@ classdef SetDesignsView < handle
             ax.XLim = [0.5, nn + 0.5]; ax.XTick = x; ax.XTickLabel = names; ax.XGrid = 'off';
             ax.YLim = [0, max(1, max(sc(:)))*1.1];      % room for the labels above the bars
             P.style(ax, sprintf('Efficiency over %d load states', s.data.n), 'Design', 'Efficiency (%)');
-            P.legend(ax, hb, cellfun(@mns.ui.tex, lab, 'UniformOutput', false));
+            P.legend(ax, hb, lab);
             % cumulative distribution, with the limit
             ax = v.Ax.cdf; P.clear(ax); hl = gobjects(0); ll = {};
             for i = 1:nn

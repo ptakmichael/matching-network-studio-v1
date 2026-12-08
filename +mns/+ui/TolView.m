@@ -171,7 +171,7 @@ classdef TolView < handle
             [H.l1, H.m1, H.t1] = tline(T.BLUE, '-', 'o');
             H.h2 = gobjects(0); H.c2 = H.h2; H.l2 = H.h2;
             if single
-                H.lg.t = P.legend(v.Ax.t, H.l1, {'\eta_{tot}, worst build'});
+                H.lg.t = P.legend(v.Ax.t, H.l1, {'&eta;<sub>tot</sub>, worst build'});
             else
                 H.h2 = hist(T.ORANGE); H.c2 = cdf(T.ORANGE, '--');
                 [H.l2, H.m2, H.t2] = tline(T.ORANGE, '--', 's');
