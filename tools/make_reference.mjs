@@ -24,6 +24,7 @@ const mc = await imp('engine/mc.js');
 const net = await imp('engine/netlist.js');
 const solve = await imp('engine/solve.js');
 const { isolines } = await imp('ui/contour.js');
+const { schematicSVG } = await imp('ui/schematic.js');
 
 let seed = 20261207;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -224,6 +225,14 @@ R.mcSet = [];
   }
 }
 
+// The bill of materials, as exportAs in ui/tab_circuit.js writes it (that function
+// is not exported, so its row expression is repeated here verbatim).
+function bomText(n) {
+  const rows = ['Position,Reference,Placement,Type,Value,Unit,Reactance (ohm),ESR (ohm),Q'];
+  n.comps.slice().reverse().forEach((c, i) => rows.push([i + 1, c.ref, c.place, c.type, c.value.toExponential(6), c.unit, c.X.toFixed(5), c.Rser.toFixed(6), c.Q.toFixed(2)].join(',')));
+  return rows.join('\n') + '\n';
+}
+
 // ----------------------------------------------------------------- netlists
 R.netlist = [];
 for (let i = 0; i < 8; i++) {
@@ -232,7 +241,9 @@ for (let i = 0; i < 8; i++) {
   const ZL = [lr(0.2, 80), [0, 90.5, -33.3][i % 3]], Zs = [lr(10, 75), [0, -12, 7.5][(i + 1) % 3]], f0 = [433e6, 13.56e6, 2.45e9][i % 3];
   const note = i % 2 ? `test ${i}` : '';
   const t = net.netlistText(X, kind, Rser, ZL, Zs, f0, note);
-  R.netlist.push({ X, kind, Rser, ZL, Zs, f0, note, lines: t.lines, nodal: net.nodalCheck(t.lines, f0), eta: t.eta, asc: net.ascText(X, kind, Rser, ZL, Zs, f0) });
+  const sn = { X, kind, Rser, comps: core.comps(X, kind, Rser, f0) };
+  R.netlist.push({ X, kind, Rser, ZL, Zs, f0, note, lines: t.lines, nodal: net.nodalCheck(t.lines, f0), eta: t.eta, asc: net.ascText(X, kind, Rser, ZL, Zs, f0),
+    svg: schematicSVG(sn, { ZL, Zs, f0 }), svgScaled: schematicSVG(sn, { ZL, Zs, f0 }, { scale: 1.2 }), bom: bomText(sn) });
 }
 
 // --------------------------------------------------------------- one problem
@@ -262,6 +273,13 @@ for (let i = 0; i < 4; i++) {
   const levels = [0.2, 0.3, 0.5, 0.7, 0.8];
   const lines = isolines(z, xs, ys, levels);
   R.iso.push({ n, xs, ys, z: AN(z), levels, seg: lines.map(l => A(l.seg)) });
+}
+
+// ------------------------------------------------- number text, as the pages print it
+R.jsfmt = [];
+for (const v of [2.5, -2.5, 0.125, -0.125, 1.005, 12345.678, 1e-7, 0.000123456, 999.95, 1000, 50.5, -0, 0, 72.6449, 1.23456789e21,
+  0.5, 1.5, 3.14159265, 46.0000001, 123456, 9.9999, 0.0000012345, -987.654321]) {
+  R.jsfmt.push({ v, fixed: [0, 1, 2, 3, 4, 5].map(d => v.toFixed(d)), prec: [1, 2, 3, 4, 5, 6].map(p => v.toPrecision(p)) });
 }
 
 R.version = 'web edition engine, ' + new Date().toISOString().slice(0, 10);

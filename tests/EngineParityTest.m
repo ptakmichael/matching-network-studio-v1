@@ -49,6 +49,11 @@ classdef EngineParityTest < matlab.unittest.TestCase
             end
             for r = t.REF.nrange', t.verifyEqual(mns.nrange(r.s), t.row(r.out)); end
             for b = t.REF.nrange_bad', t.verifyError(@() mns.nrange(b{1}), 'mns:input'); end
+            % toFixed and toPrecision, as every table and file of the pages prints numbers
+            for c = t.REF.jsfmt'
+                for d = 0:5, t.verifyEqual(mns.toFixed(c.v, d), c.fixed{d + 1}, sprintf('(%.17g).toFixed(%d)', c.v, d)); end
+                for p = 1:6, t.verifyEqual(mns.toPrecisionStr(c.v, p), c.prec{p}, sprintf('(%.17g).toPrecision(%d)', c.v, p)); end
+            end
         end
 
         function randomNumbers(t)

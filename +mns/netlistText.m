@@ -57,7 +57,5 @@ out = struct('lines', {L}, 'eta', eta, 'Zin', Zin);
 end
 
 function s = fx(v, d)
-% JavaScript toFixed: negative zero prints without its sign
-if v == 0, v = 0; end
-s = sprintf('%.*f', d, v);
+s = mns.toFixed(v, d);
 end

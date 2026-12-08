@@ -213,6 +213,12 @@ classdef WorkflowParityTest < matlab.unittest.TestCase
                 t.verifyEqual(e, c.nodal, 'AbsTol', 1e-12);
                 t.verifyEqual(e, o.eta, 'AbsTol', 1e-9, 'nodal analysis against the ABCD cascade');
                 t.verifyEqual(mns.ascText(X, kind, Rser, c.ZL', c.Zs', c.f0), c.asc);
+                % the schematic: the same SVG file, at natural size and enlarged
+                net = struct('X', X, 'kind', kind, 'Rser', Rser, 'comps', mns.comps(X, kind, Rser, c.f0));
+                sch = mns.ui.Schematic(net, struct('ZL', c.ZL', 'Zs', c.Zs', 'f0', c.f0));
+                t.verifyEqual(sch.svg(), c.svg);
+                t.verifyEqual(sch.svg(1.2), c.svgScaled);
+                t.verifyEqual(mns.ui.CircuitView.bom(net), strrep(c.bom, char(10), newline));
             end
         end
 
