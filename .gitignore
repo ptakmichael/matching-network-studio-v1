@@ -1,0 +1,5 @@
+*.asv
+*.mex*
+slprj/
+resources/project/
+tests/out/
