@@ -1,4 +1,4 @@
-function out = zoptMany(RL, XL, Zs, QL, QC)
+function out = zoptMany(RL, XL, Zs, QL, QC, B)
 %ZOPTMANY  mns.zopt for many loads at once.
 %   out = mns.zoptMany(RL, XL, Zs, QL, QC) gives, for each load RL + j XL
 %   (column vectors), the fields eta_tot, eta_loss, eta_match, zr, zi (Z_opt),
@@ -26,8 +26,14 @@ mid = t0 > -P.c & t0 < P.a;
 cls(mid) = sum(t0(mid) > fx, 2);
 cls(t0 >= P.a) = 100; cls(t0 <= -P.c) = -100;
 cls(odd) = NaN;
+if nargin < 6, B = Inf; end              % at most B loads solved together
+blocks = {};
 for g = unique(cls(~isnan(cls)))'
     G = find(cls == g);
+    for b0 = 1:min(B, numel(G)):numel(G), blocks{end+1} = G(b0:min(end, b0 + B - 1)); end %#ok<AGROW>
+end
+for bi = 1:numel(blocks)
+    G = blocks{bi};
     try
         r = solveGroup(RL(G), XL(G), P);
     catch err
@@ -537,8 +543,30 @@ function v = pairGain(a, c, tu, td, x, y)
 v = upMax(a, tu, x, y) + dnMax(c, td, x, y);
 end
 function v = pgv(a, c, tu, td, x, y)
-% zopt's pg: pair_gain written out (the same sums)
-v = upMax(a, tu, x, y) + dnMax(c, td, x, y);
+% zopt's pg (pair_gain): the sums of upMax + dnMax, each logarithm taken once
+LAx = log(a - x); LAy = log(a - y); LCx = log(c + x); LCy = log(c + y);
+Fx = log(1 + x.*x); Fy = log(1 + y.*y);
+u = sgU(-LAy + LAx, Fy - Fx, 0.5*(x + y) >= tu);
+s = tu > x & tu < y;
+if any(s)
+    LAt = log(a - tu); Ft = log(1 + tu*tu);
+    u(s) = sgU(-LAt + LAx(s), Ft - Fx(s), 0.5*(x(s) + tu) >= tu) + sgU(-LAy(s) + LAt, Fy(s) - Ft, 0.5*(tu + y(s)) >= tu);
+end
+d = sgD(LCy - LCx, Fy - Fx, 0.5*(x + y) <= td);
+s = td > x & td < y;
+if any(s)
+    LCt = log(c + td); Ft = log(1 + td*td);
+    d(s) = sgD(LCt - LCx(s), Ft - Fx(s), 0.5*(x(s) + td) <= td) + sgD(LCy(s) - LCt, Fy(s) - Ft, 0.5*(td + y(s)) <= td);
+end
+v = u + d;
+end
+function v = sgU(lw, dF, h)
+% upper-leg segment of up_max: lw where the middle is at or above tu
+v = -lw - dF; v(h) = lw(h);
+end
+function v = sgD(lw, dF, h)
+% lower-leg segment of dn_max: lw where the middle is at or below td
+v = -lw + dF; v(h) = lw(h);
 end
 
 function [bv, oR, oT] = evalMv(M, row, up, sg, P, t0, tc, al, be, pA, pB, pS, pK)
@@ -562,8 +590,10 @@ for ip = 1:size(pA, 2)
     A2 = max(Av, pA(row, ip)); B2 = min(Bv, pB(row, ip));
     ok = B2 > A2;
     if ~any(ok), continue; end
-    K = pK(row, ip).*E; ee = 1e-12*(B2 - A2); ser = pS(row, ip);
-    p0 = K*al + Rs; p1 = K*be + Xs; q0 = Xs*ones(n, 1); q1 = -Rs*ones(n, 1);
+    % only the points whose leg meets this piece
+    w = find(ok); A2 = A2(w); B2 = B2(w); rw = row(w); Lw = Lf(w); nw = numel(w);
+    K = pK(rw, ip).*E(w); ee = 1e-12*(B2 - A2); ser = pS(rw, ip);
+    p0 = K*al + Rs; p1 = K*be + Xs; q0 = Xs*ones(nw, 1); q1 = -Rs*ones(nw, 1);
     p0(ser) = K(ser) + Rs*al; p1(ser) = Rs*be; q0(ser) = Xs*al; q1(ser) = K(ser) + Xs*be;
     d2 = p1.*p1 + q1.*q1; d1 = 2*(p0.*p1 + q0.*q1); d0 = p0.*p0 + q0.*q0;
     den = be*d1 - 2*al*d2;
@@ -574,9 +604,9 @@ for ip = 1:size(pA, 2)
         L = al + be*t;
         R = K.*L./(1 + t.*t); R(ser) = K(ser)./L(ser);
         ar = R + Rs; ai = R.*t + Xs;
-        v = Lf.*L.*(4*R*Rs./(ar.*ar + ai.*ai));
-        u = ok & t == t & v > bv;
-        bv(u) = v(u); oR(u) = R(u); oT(u) = t(u);
+        v = Lw.*L.*(4*R*Rs./(ar.*ar + ai.*ai));
+        u = t == t & v > bv(w);
+        wu = w(u); bv(wu) = v(u); oR(wu) = R(u); oT(wu) = t(u);
     end
 end
 end
