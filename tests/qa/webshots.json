@@ -1,0 +1,8 @@
+{
+  "single_networks": [["wait"]],
+  "single_maps": [["wait"], ["click", ".stab[data-v=\"maps\"]"], ["wait"]],
+  "single_circuit": [["wait"], ["click", ".stab[data-v=\"circuit\"]"], ["wait"]],
+  "set_initial": [["click", ".wtab[data-w=\"set\"]"], ["wait"]],
+  "tol_initial": [["click", ".wtab[data-w=\"tol\"]"], ["wait"]],
+  "limits_initial": [["click", ".wtab[data-w=\"limits\"]"], ["wait"]]
+}
