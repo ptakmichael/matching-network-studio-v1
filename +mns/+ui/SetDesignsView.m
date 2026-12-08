@@ -37,7 +37,7 @@ classdef SetDesignsView < handle
             ax = v.Ax.map;
             colormap(ax, T.lut());
             v.Map.img = imagesc(ax, [0 1], [0 1], nan(2));
-            v.Map.con = gobjects(0);
+            v.Map.con = gobjects(0); v.Map.lab = gobjects(0);
             v.Map.pts = scatter(ax, NaN, NaN, (0.75*5)^2, [1 1 1], 'filled', 'MarkerEdgeColor', T.INK, 'LineWidth', 0.6);
             ax.YDir = 'normal'; ax.Layer = 'top';
             v.Map.cb = colorbar(ax, 'Location', 'eastoutside', 'Box', 'off', 'TickDirection', 'out', 'FontSize', T.SZ_TICK*0.75, 'Color', T.INK2);
@@ -173,14 +173,25 @@ classdef SetDesignsView < handle
             set(v.Map.img, 'XData', R([1 end]), 'YData', X([1 end]), 'CData', Z);
             lo = min(Z(:)); hi = max(Z(:)); if ~(hi > lo), hi = lo + 1; end
             ax.CLim = [lo hi];
-            delete(v.Map.con);
+            delete(v.Map.con); delete(v.Map.lab); v.Map.lab = gobjects(0);
             step = mns.ui.SetDesignsView.contourStep(lo, hi, 15);
             lv = (ceil(lo/step)*step):step:hi;
-            if numel(lv) >= 1
-                [~, v.Map.con] = contour(ax, R, X, Z, lv, 'LineColor', [0.53 0.55 0.58], 'LineWidth', 0.8*0.75, ...
-                    'ShowText', 'on', 'LabelSpacing', 1400, 'LabelFormat', '%g');
-                try, v.Map.con.LabelColor = [1 1 1]; v.Map.con.LabelFontSize = 13*0.75; catch, end
+            if numel(lv) == 1, lv = [lv lv]; end
+            if ~isempty(lv)
+                [C, v.Map.con] = contour(ax, R, X, Z, lv, 'LineColor', [0.53 0.55 0.58], 'LineWidth', 0.8*0.75);
                 v.Map.con.HitTest = 'off';
+                % one label on each line, staggered across the plot by level as
+                % Plotly spreads them
+                ul = unique(lv); i = 1;
+                while i < size(C, 2)
+                    L = C(1, i); m = C(2, i); xy = C(:, i+1:i+m); i = i + m + 1;
+                    if m < 8, continue; end
+                    k = find(abs(ul - L) < 1e-9, 1);
+                    xt = R(1) + (R(end) - R(1))*(0.15 + 0.7*mod(0.37*k, 1));
+                    [~, j] = min(abs(xy(1, :) - xt));
+                    v.Map.lab(end+1) = text(ax, xy(1, j), xy(2, j), mns.jsnum(L), 'Color', [1 1 1], 'FontName', T.FONT, ...
+                        'FontSize', 13*0.75, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', 'HitTest', 'off', 'Clipping', 'on');
+                end
             end
             uistack(v.Map.pts, 'top');
             set(v.Map.pts, 'XData', d.R, 'YData', d.X);
