@@ -46,7 +46,7 @@ classdef SetWs < handle
             [~, w.F.x0] = W.field(r, ['X min (' O ')'], '82'); [~, w.F.x1] = W.field(r, ['X max (' O ')'], '96');
             [~, w.F.rn] = W.field(r, 'Points per axis', '15');
             mk = W.grid(r, {20, 34}, {'1x'}, 'RowSpacing', 3); W.lab(mk, '');
-            W.button(mk, 'Create states', @() w.makeRange());
+            w.F.make = W.button(mk, 'Create states', @() w.makeRange());
             w.F.src = W.note(g, '');
             app.envFields(g, 'set', true);
             W.h2(g, 'Design');

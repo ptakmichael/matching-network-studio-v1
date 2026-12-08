@@ -23,7 +23,7 @@ classdef App < handle
         Cur = struct('ws', '', 'view', struct())
     end
     properties (Access = private)
-        Tabs = struct('id', {}, 'label', {}, 'top', {}, 'bot', {})
+        Tabs = struct('id', {}, 'label', {}, 'top', {}, 'bot', {}, 'hit', {})
         SubGrid
         SubTabs = {}
         Sides = struct()
@@ -211,6 +211,14 @@ classdef App < handle
                 if isvalid(q) && strcmp(q.PageKey, key) && q.Box.Visible, c = q; return; end
             end
         end
+        function t = navTargets(app)
+            % what a click on the top tabs and the page tabs lands on (the
+            % interface tests press them)
+            t = struct('tabs', struct(), 'pages', struct());
+            for i = 1:numel(app.Tabs), t.tabs.(app.Tabs(i).id) = app.Tabs(i).hit; end
+            for i = 1:numel(app.SubTabs), t.pages.(app.SubTabs{i}.id) = app.SubTabs{i}.hit; end
+            t.grid = app.Slider; t.cancel = app.CancelBtn;
+        end
         function flushRender(app)
             % render pending views now (tests call this; the timer does it otherwise)
             app.PendingRender = false;
@@ -347,7 +355,7 @@ classdef App < handle
                     'BackgroundColor', T.HEAD, 'WordWrap', 'off', 'Tooltip', w.hint); W.place(lbl, 2, 1);
                 bot = W.rule(cell_, T.HEAD); W.place(bot, 3, 1);
                 ov = W.overlay(cell_, @() app.showWs(w.id)); W.place(ov, [1 3], 1); ov.Tooltip = w.hint;
-                app.Tabs(i) = struct('id', w.id, 'label', lbl, 'top', top, 'bot', bot);
+                app.Tabs(i) = struct('id', w.id, 'label', lbl, 'top', top, 'bot', bot, 'hit', ov);
             end
             % Smith chart grid control
             gc = W.grid(head, {9, 36, 9}, {1, 16, 'fit', 10, 170, 10, 78, 16, 1}, 'BackgroundColor', T.HEAD);
@@ -463,7 +471,7 @@ classdef App < handle
                 W.place(lbl, 1, 1);
                 bot = W.rule(c, [1 1 1]); W.place(bot, 2, 1);
                 ov = W.overlay(c, @() app.showView(v.id)); W.place(ov, [1 2], 1);
-                app.SubTabs{end+1} = struct('id', v.id, 'label', lbl, 'bot', bot);
+                app.SubTabs{end+1} = struct('id', v.id, 'label', lbl, 'bot', bot, 'hit', ov);
             end
         end
     end

@@ -11,8 +11,10 @@ classdef SingleWs < handle
         Compute
         GeoJob
     end
+    properties (SetAccess = private)
+        F = struct()            % side panel components (tests drive them)
+    end
     properties (Access = private)
-        F = struct()            % side panel components
         List                    % the networks found
         T0 = 0
         Burst = false           % networks arriving together: the list is drawn after the last
