@@ -92,7 +92,9 @@ classdef W
         function s = seg(parent, labels, values, val, cb, varargin)
             % segmented control: a row of joined buttons, one of them on
             n = numel(labels);
-            g = mns.ui.W.grid(parent, {34}, repmat({'fit'}, 1, n), 'ColumnSpacing', 0, varargin{:});
+            % buttons as wide as their text and 14 px on each side
+            wd = cellfun(@(t) round(6.9*numel(regexprep(regexprep(t, '<sub>.*?</sub>', 'xx'), '<[^>]*>|&\w+;', 'x')) + 28), labels, 'UniformOutput', false);
+            g = mns.ui.W.grid(parent, {34}, wd, 'ColumnSpacing', 0, varargin{:});
             b = gobjects(1, n);
             for i = 1:n
                 b(i) = uibutton(g, 'Text', labels{i}, 'Interpreter', 'html', 'FontName', mns.ui.Theme.FONT, 'FontSize', 14.5, ...

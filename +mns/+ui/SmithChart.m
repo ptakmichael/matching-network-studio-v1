@@ -224,14 +224,18 @@ classdef SmithChart < handle
 
     methods (Access = private)
         function resize(c)
+            if isempty(c.PlotPanel) || isempty(c.Ax) || isempty(c.Btns), return; end
             pos = c.PlotPanel.Position; w = pos(3); h = pos(4);
             if w < 2 || h < 2, return; end
+            first = c.W < 2;
             c.W = w; c.H = h;
             c.Ax.Position = [1 1 w h];
             bw = [32 32 50]; x = w - 8;
             for i = 3:-1:1, x = x - bw(i); c.Btns(i).Position = [x, h - 36, bw(i), 30]; x = x - 4; end
             c.View = c.fit(c.Want);
             c.applyView();
+            % the first real size: whoever waits for a view can now ask for one
+            if first, c.settleNow(); end
         end
         function v = fit(c, v)
             % expand a window to the aspect ratio of the plot
@@ -509,6 +513,7 @@ classdef SmithChart < handle
 
         % ------------------------------------------------------ color bar
         function layoutBar(c, p)
+            if isempty(c.BarAx) || ~isvalid(c.BarAx), return; end   % sized while being built
             pos = p.Position; c.BarAx.Position = [1 1 max(pos(3), 2) max(pos(4), 2)];
             c.BarAx.XLim = [0 max(pos(3), 2)]; c.BarAx.YLim = [0 max(pos(4), 2)];
             c.drawBar();
@@ -520,13 +525,20 @@ classdef SmithChart < handle
                 if ~isequal(c.Root.ColumnWidth{2}, 0), c.Root.ColumnWidth{2} = 0; end
                 return;
             end
-            if ~isequal(c.Root.ColumnWidth{2}, 92), c.Root.ColumnWidth{2} = 92; end
+            if ~isequal(c.Root.ColumnWidth{2}, 92), c.Root.ColumnWidth{2} = 92; drawnow limitrate; end
             ax = c.BarAx; delete(ax.Children);
+            % the panel may have been sized while its column was closed
+            pos = getpixelposition(ax.Parent); wb = max(pos(3), 2); hb = max(pos(4), 2);
+            if ~isequal(ax.XLim, [0 wb]) || ~isequal(ax.YLim, [0 hb])
+                ax.Position = [1 1 wb hb]; ax.XLim = [0 wb]; ax.YLim = [0 hb];
+            end
             H = ax.YLim(2); y0 = 14; y1 = H - 14; x = 6; w = 16;
             n = 256; f = (0:n-1)'/(n-1);
             if isfield(b, 'steps') && b.steps > 0, f = (floor(f*b.steps) + 0.5)/b.steps; f = min(f, 1); end
             L = mns.ui.Theme.lut(); idx = max(1, min(256, round(255*f) + 1));
-            image(ax, 'XData', [x + 0.5, x + w - 0.5], 'YData', [y0 y1], 'CData', reshape(L(idx, :), n, 1, 3), 'HitTest', 'off');
+            % two columns, so the pixel width is defined: edges at x and x + w
+            dy = (y1 - y0)/n;
+            image(ax, 'XData', [x + w/4, x + 3*w/4], 'YData', [y0 + dy/2, y1 - dy/2], 'CData', repmat(reshape(L(idx, :), n, 1, 3), 1, 2), 'HitTest', 'off');
             T = mns.ui.Theme;
             for t = b.ticks(:)'
                 y = y0 + (t - b.lo)/(b.hi - b.lo)*(y1 - y0);
@@ -535,12 +547,14 @@ classdef SmithChart < handle
                 text(ax, x + w + 7, y, sprintf('%.*f', b.dec, t), 'FontName', T.FONT, 'FontUnits', 'pixels', 'FontSize', T.SZ_TICK, ...
                     'Color', T.INK2, 'VerticalAlignment', 'middle');
             end
-            text(ax, ax.XLim(2) - 8, H/2, mns.ui.tex(b.title), 'Rotation', -90, 'FontName', T.FONT, 'FontUnits', 'pixels', ...
-                'FontSize', T.SZ_AXIS, 'Color', T.INK, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'Interpreter', 'tex');
+            % turned a quarter clockwise, the text's top faces the bar
+            text(ax, ax.XLim(2) - 6, H/2, mns.ui.tex(b.title), 'Rotation', -90, 'FontName', T.FONT, 'FontUnits', 'pixels', ...
+                'FontSize', T.SZ_AXIS, 'Color', T.INK, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', 'Interpreter', 'tex');
         end
 
         % --------------------------------------------------------- legend
         function layoutLegend(c, p)
+            if isempty(c.LegAx) || ~isvalid(c.LegAx), return; end
             pos = p.Position; c.LegAx.Position = [1 1 max(pos(3), 2) max(pos(4), 2)];
             c.LegAx.XLim = [0 max(pos(3), 2)]; c.LegAx.YLim = [0 max(pos(4), 2)];
             c.drawLegend(false);
